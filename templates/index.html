@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UI-Constrained Agent</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 24px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .status-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 24px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.idle { background: #6c757d; }
+        .status-dot.in_progress { background: #007bff; }
+        .status-dot.awaiting_input { background: #ffc107; }
+        .status-dot.completed { background: #28a745; }
+        .status-dot.error { background: #dc3545; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .status-text {
+            font-weight: 600;
+            font-size: 14px;
+            color: #495057;
+        }
+
+        .confidence-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .confidence-label {
+            font-size: 12px;
+            color: #6c757d;
+        }
+
+        .confidence-meter {
+            width: 80px;
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #dc3545 0%, #ffc107 50%, #28a745 100%);
+            transition: width 0.3s ease;
+        }
+
+        .confidence-value {
+            font-size: 12px;
+            font-weight: 600;
+            color: #495057;
+            min-width: 35px;
+        }
+
+        .message-area {
+            padding: 24px;
+            min-height: 200px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .message {
+            padding: 12px 16px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.agent {
+            background: #e7f3ff;
+            border-left: 4px solid #007bff;
+        }
+
+        .message.user {
+            background: #f8f9fa;
+            border-left: 4px solid #6c757d;
+        }
+
+        .message.correction {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+        }
+
+        .message-content {
+            font-size: 14px;
+            color: #212529;
+            line-height: 1.5;
+        }
+
+        .message-confidence {
+            font-size: 11px;
+            color: #6c757d;
+            margin-top: 4px;
+        }
+
+        .partial-data {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 12px;
+        }
+
+        .partial-data-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 8px;
+        }
+
+        .partial-data-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            padding: 4px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .partial-data-item:last-child {
+            border-bottom: none;
+        }
+
+        .control-area {
+            padding: 20px 24px;
+            background: #f8f9fa;
+            border-top: 1px solid #e9ecef;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .input-field {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #5a6268;
+        }
+
+        .btn-warning {
+            background: #ffc107;
+            color: #212529;
+        }
+
+        .btn-warning:hover:not(:disabled) {
+            background: #e0a800;
+        }
+
+        .options-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .option-btn {
+            padding: 8px 16px;
+            background: white;
+            border: 2px solid #667eea;
+            border-radius: 20px;
+            font-size: 12px;
+            color: #667eea;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .option-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .char-counter {
+            font-size: 11px;
+            color: #6c757d;
+            text-align: right;
+            margin-top: 4px;
+        }
+
+        .char-counter.warning {
+            color: #ffc107;
+        }
+
+        .char-counter.error {
+            color: #dc3545;
+        }
+
+        .actions-row {
+            display: flex;
+            gap: 12px;
+            justify-content: space-between;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Task Assistant</h1>
+            <p>UI-Constrained Agent Demo</p>
+        </div>
+
+        <div class="status-bar">
+            <div class="status-indicator">
+                <div class="status-dot idle" id="statusDot"></div>
+                <span class="status-text" id="statusText">Ready</span>
+            </div>
+            <div class="confidence-bar">
+                <span class="confidence-label">Confidence:</span>
+                <div class="confidence-meter">
+                    <div class="confidence-fill" id="confidenceFill" style="width: 50%"></div>
+                </div>
+                <span class="confidence-value" id="confidenceValue">50%</span>
+            </div>
+        </div>
+
+        <div class="message-area" id="messageArea">
+            <div class="message agent">
+                <div class="message-content">Hello! I'm your task assistant. Tell me what you'd like to accomplish, and I'll help you step by step.</div>
+                <div class="message-confidence">Confidence: 50%</div>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+        </div>
+
+        <div class="control-area">
+            <div class="input-group">
+                <input 
+                    type="text" 
+                    class="input-field" 
+                    id="userInput" 
+                    placeholder="Enter your task or response..."
+                    maxlength="120"
+                >
+                <button class="btn btn-primary" id="sendBtn" onclick="sendPrimaryAction()">
+                    Start Task
+                </button>
+            </div>
+            <div class="char-counter" id="charCounter">0/120</div>
+
+            <div class="options-container" id="optionsContainer"></div>
+
+            <div class="actions-row" style="margin-top: 16px;">
+                <button class="btn btn-warning" id="correctBtn" onclick="activateCorrectionMode()" disabled>
+                    Correct Agent
+                </button>
+                <button class="btn btn-secondary" id="resetBtn" onclick="resetTask()">
+                    Reset
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentState = 'idle';
+        let currentOptions = [];
+        let correctionMode = false;
+
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const correctBtn = document.getElementById('correctBtn');
+        const messageArea = document.getElementById('messageArea');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const confidenceFill = document.getElementById('confidenceFill');
+        const confidenceValue = document.getElementById('confidenceValue');
+        const optionsContainer = document.getElementById('optionsContainer');
+        const loading = document.getElementById('loading');
+        const charCounter = document.getElementById('charCounter');
+        const resetBtn = document.getElementById('resetBtn');
+
+        userInput.addEventListener('input', function() {
+            const length = this.value.length;
+            charCounter.textContent = `${length}/120`;
+            
+            if (length >= 120) {
+                charCounter.className = 'char-counter error';
+            } else if (length > 100) {
+                charCounter.className = 'char-counter warning';
+            } else {
+                charCounter.className = 'char-counter';
+            }
+        });
+
+        userInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && !sendBtn.disabled) {
+                sendPrimaryAction();
+            }
+        });
+
+        function getPrimaryAction() {
+            if (correctionMode) {
+                return 'correct';
+            }
+            if (currentState === 'awaiting_input') {
+                return 'provide_input';
+            }
+            return 'start_task';
+        }
+
+        function sendPrimaryAction() {
+            sendAction(getPrimaryAction());
+        }
+
+        async function sendAction(action) {
+            const input = userInput.value.trim();
+            if (!input && action !== 'reset') {
+                return;
+            }
+
+            correctionMode = false;
+
+            if (action === 'start_task' || action === 'provide_input') {
+                addMessage('user', input, 0);
+            } else if (action === 'correct') {
+                addMessage('correction', input, 0);
+            }
+
+            showLoading(true);
+            disableControls(true);
+
+            try {
+                const response = await fetch('/api/agent', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        action: action,
+                        input: input
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    updateUI(data);
+                    userInput.value = '';
+                    charCounter.textContent = '0/120';
+                    charCounter.className = 'char-counter';
+                } else {
+                    addMessage('agent', data.error || 'An error occurred', 0);
+                    updateStatus('error');
+                }
+            } catch (error) {
+                addMessage('agent', 'Connection error. Please try again.', 0);
+                updateStatus('error');
+            }
+
+            showLoading(false);
+            disableControls(false);
+        }
+
+        async function resetTask() {
+            showLoading(true);
+            disableControls(true);
+
+            try {
+                const response = await fetch('/api/agent', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        action: 'reset'
+                    })
+                });
+
+                const data = await response.json();
+                
+                messageArea.innerHTML = `
+                    <div class="message agent">
+                        <div class="message-content">Hello! I'm your task assistant. Tell me what you'd like to accomplish, and I'll help you step by step.</div>
+                        <div class="message-confidence">Confidence: 50%</div>
+                    </div>
+                `;
+                
+                updateStatus('idle');
+                updateConfidence(0.5);
+                optionsContainer.innerHTML = '';
+                currentOptions = [];
+                userInput.value = '';
+                charCounter.textContent = '0/120';
+                charCounter.className = 'char-counter';
+            } catch (error) {
+                console.error('Reset error:', error);
+            }
+
+            showLoading(false);
+            disableControls(false);
+        }
+
+        function selectOption(option) {
+            userInput.value = option;
+            sendAction('provide_input');
+        }
+
+        function updateUI(data) {
+            currentState = data.state;
+            
+            updateStatus(data.state);
+            updateConfidence(data.confidence);
+            
+            addMessage('agent', data.message, data.confidence);
+            
+            if (data.partial_data && Object.keys(data.partial_data).length > 0) {
+                showPartialData(data.partial_data);
+            }
+            
+            if (data.options && data.options.length > 0) {
+                showOptions(data.options);
+            } else {
+                optionsContainer.innerHTML = '';
+                currentOptions = [];
+            }
+        }
+
+        function addMessage(type, content, confidence) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            
+            const confidencePercent = Math.round(confidence * 100);
+            const confidenceText = type === 'agent' ? `<div class="message-confidence">Confidence: ${confidencePercent}%</div>` : '';
+            
+            messageDiv.innerHTML = `
+                <div class="message-content">${escapeHtml(content)}</div>
+                ${confidenceText}
+            `;
+            
+            messageArea.appendChild(messageDiv);
+            messageArea.scrollTop = messageArea.scrollHeight;
+        }
+
+        function showPartialData(data) {
+            const partialDiv = document.createElement('div');
+            partialDiv.className = 'partial-data';
+            
+            let itemsHtml = '';
+            for (const [key, value] of Object.entries(data)) {
+                itemsHtml += `
+                    <div class="partial-data-item">
+                        <span>${escapeHtml(key)}</span>
+                        <span>${escapeHtml(String(value))}</span>
+                    </div>
+                `;
+            }
+            
+            partialDiv.innerHTML = `
+                <div class="partial-data-title">📋 Partial Information Collected</div>
+                ${itemsHtml}
+            `;
+            
+            messageArea.appendChild(partialDiv);
+            messageArea.scrollTop = messageArea.scrollHeight;
+        }
+
+        function showOptions(options) {
+            optionsContainer.innerHTML = '';
+            currentOptions = options;
+            
+            options.forEach(option => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = option;
+                btn.onclick = () => selectOption(option);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function updateStatus(state) {
+            const statusConfig = {
+                'idle': { text: 'Ready', class: 'idle' },
+                'in_progress': { text: 'Working', class: 'in_progress' },
+                'awaiting_input': { text: 'Waiting', class: 'awaiting_input' },
+                'completed': { text: 'Done', class: 'completed' },
+                'error': { text: 'Error', class: 'error' }
+            };
+            
+            const config = statusConfig[state] || statusConfig['idle'];
+            
+            statusDot.className = `status-dot ${config.class}`;
+            statusText.textContent = config.text;
+
+            if (correctionMode) {
+                sendBtn.textContent = 'Send Correction';
+                correctBtn.disabled = true;
+                return;
+            }
+            
+            if (state === 'idle') {
+                sendBtn.textContent = 'Start Task';
+                correctBtn.disabled = true;
+            } else if (state === 'awaiting_input') {
+                sendBtn.textContent = 'Provide Input';
+                correctBtn.disabled = false;
+            } else if (state === 'completed') {
+                sendBtn.textContent = 'New Task';
+                correctBtn.disabled = false;
+            } else {
+                sendBtn.textContent = 'Send';
+                correctBtn.disabled = true;
+            }
+        }
+
+        function activateCorrectionMode() {
+            if (currentState === 'idle') {
+                return;
+            }
+            correctionMode = true;
+            updateStatus(currentState);
+            userInput.focus();
+        }
+
+        function updateConfidence(confidence) {
+            const percent = Math.round(confidence * 100);
+            confidenceFill.style.width = `${percent}%`;
+            confidenceValue.textContent = `${percent}%`;
+        }
+
+        function showLoading(show) {
+            if (show) {
+                loading.classList.add('active');
+            } else {
+                loading.classList.remove('active');
+            }
+        }
+
+        function disableControls(disable) {
+            userInput.disabled = disable;
+            sendBtn.disabled = disable;
+            correctBtn.disabled = disable || currentState === 'idle';
+            resetBtn.disabled = disable;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function fetchState() {
+            try {
+                const response = await fetch('/api/state');
+                const data = await response.json();
+                currentState = data.state;
+                updateStatus(data.state);
+                updateConfidence(data.confidence);
+            } catch (error) {
+                console.error('State fetch error:', error);
+            }
+        }
+
+        fetchState();
+    </script>
+</body>
+</html>
